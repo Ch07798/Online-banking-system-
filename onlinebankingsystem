@@ -1,0 +1,225 @@
+#include<stdio.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#define FILENAME "accounts.txt"
+
+typedef struct {
+    char name[50];
+    int accountNumber;
+    char password[20];
+    double balance;
+} Account;
+
+// Function prototypes
+void registerAccount();
+void depositFunds();
+void withdrawFunds();
+void transferFunds();
+void changePassword();
+void displayMenu();
+Account* findAccount(int accountNumber, char* password);
+void saveAccount(Account acc);
+void updateAccount(Account acc);
+
+int main() {
+    int choice;
+    do {
+        displayMenu();
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+        getchar(); // consume newline
+
+        switch(choice) {
+            case 1: registerAccount(); break;
+            case 2: depositFunds(); break;
+            case 3: withdrawFunds(); break;
+            case 4: transferFunds(); break;
+            case 5: changePassword(); break;
+            case 6: printf("Exiting...\n"); break;
+            default: printf("Invalid choice!\n");
+        }
+    } while(choice != 6);
+
+    return 0;
+}
+
+void displayMenu() {
+    printf("\n===== Online Banking System =====\n");
+    printf("1. Register New Account\n");
+    printf("2. Deposit Funds\n");
+    printf("3. Withdraw Funds\n");
+    printf("4. Transfer Funds\n");
+    printf("5. Change Password\n");
+    printf("6. Exit\n");
+    printf("================================\n");
+}
+
+void registerAccount() {
+    Account acc;
+    FILE *fp = fopen(FILENAME, "a");
+
+    printf("Enter full name: ");
+    fgets(acc.name, sizeof(acc.name), stdin);
+    acc.name[strcspn(acc.name, "\n")] = 0;
+
+    printf("Enter account number: ");
+    scanf("%d", &acc.accountNumber);
+    getchar();
+
+    printf("Set password: ");
+    fgets(acc.password), stdin);
+    acc.password[strcspn(acc.password, "\n")] = 0;
+
+    printf("Enter initial deposit: ");
+    scanf("%lf", &acc.balance);
+
+    fwrite(&acc, sizeof(Account), 1, fp);
+    fclose(fp);
+
+    printf("Account registered successfully!\n");
+}
+
+Account* findAccount(int accountNumber, char* password) {
+    static Account acc;
+    FILE *fp = fopen(FILENAME, "r");
+    if (!fp) return NULL;
+
+    while(fread(&acc, sizeof(Account), 1, fp)) {
+        if(acc.accountNumber == accountNumber && strcmp(acc.password, password) == 0) {
+            fclose(fp);
+            return &acc;
+        }
+    }
+    fclose(fp);
+    return NULL;
+}
+
+void saveAccount(Account acc) {
+    FILE *fp = fopen(FILENAME, "a");
+    fwrite(&acc, sizeof(Account), 1, fp);
+    fclose(fp);
+}
+
+void updateAccount(Account acc) {
+    FILE *fp = fopen(FILENAME, "r+");
+    Account temp;
+    while(fread(&temp, sizeof(Account), 1, fp)) {
+        if(temp.accountNumber == acc.accountNumber) {
+            fseek(fp, -sizeof(Account), SEEK_CUR);
+            fwrite(&acc, sizeof(Account), 1, fp);
+            break;
+        }
+    }
+    fclose(fp);
+}
+
+void depositFunds() {
+    int accNum;
+    char pass[20];
+    double amount;
+
+    printf("Enter account number: ");
+    scanf("%d", &accNum);
+    getchar();
+    printf("Enter password: ");
+    fgets(pass, sizeof(pass), stdin);
+    pass[strcspn(pass, "\n")] = 0;
+
+    Account *acc = findAccount(accNum, pass);
+    if(acc) {
+        printf("Enter deposit amount: ");
+        scanf("%lf", &amount);
+        acc->balance += amount;
+        updateAccount(*acc);
+        printf("Deposit successful! New balance: %.2lf\n", acc->balance);
+    } else {
+        printf("Account not found or wrong password!\n");
+    }
+}
+
+void withdrawFunds() {
+    int accNum;
+    char pass[20];
+    double amount;
+
+    printf("Enter account number: ");
+    scanf("%d", &accNum);
+    getchar();
+    printf("Enter password: ");
+    fgets(pass, sizeof(pass), stdin);
+    pass[strcspn(pass, "\n")] = 0;
+
+    Account *acc = findAccount(accNum, pass);
+    if(acc) {
+        printf("Enter withdrawal amount: ");
+        scanf("%lf", &amount);
+        if(amount <= acc->balance) {
+            acc->balance -= amount;
+            updateAccount(*acc);
+            printf("Withdrawal successful! New balance: %.2lf\n", acc->balance);
+        } else {
+            printf("Insufficient funds!\n");
+        }
+    } else {
+        printf("Account not found or wrong password!\n");
+    }
+}
+
+void transferFunds() {
+    int fromAcc, toAcc;
+    char pass[20];
+    double amount;
+
+    printf("Enter your account number: ");
+    scanf("%d", &fromAcc);
+    getchar();
+    printf("Enter password: ");
+    fgets(pass, sizeof(pass), stdin);
+    pass[strcspn(pass, "\n")] = 0;
+
+    Account *sender = findAccount(fromAcc, pass);
+    if(sender) {
+        printf("Enter recipient account number: ");
+        scanf("%d", &toAcc);
+        printf("Enter transfer amount: ");
+        scanf("%lf", &amount);
+
+        Account *receiver = findAccount(toAcc, sender->password); // bypass password for receiver
+        if(receiver && amount <= sender->balance) {
+            sender->balance -= amount;
+            receiver->balance += amount;
+            updateAccount(*sender);
+            updateAccount(*receiver);
+            printf("Transfer successful!\n");
+        } else {
+            printf("Transfer failed! Check funds or recipient account.\n");
+        }
+    } else {
+        printf("Sender account not found or wrong password!\n");
+    }
+}
+
+void changePassword() {
+    int accNum;
+    char oldPass[20], newPass[20];
+
+    printf("Enter account number: ");
+    scanf("%d", &accNum);
+    getchar();
+    printf("Enter old password: ");
+    fgets(oldPass, sizeof(oldPass), stdin);
+    oldPass[strcspn(oldPass, "\n")] = 0;
+
+    Account *acc = findAccount(accNum, oldPass);
+    if(acc) {
+        printf("Enter new password: ");
+        fgets(newPass, sizeof(newPass), stdin);
+        newPass[strcspn(newPass, "\n")] = 0;
+        strcpy(acc->password, newPass);
+        updateAccount(*acc);
+        printf("Password changed successfully!\n");
+    } else {
+        printf("Account not found or wrong password!\n");
+    }
+}  
